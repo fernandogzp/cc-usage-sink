@@ -1,0 +1,12 @@
+[Unit]
+Description=Loopback sink for Claude Code usage events (127.0.0.1:4318)
+
+[Service]
+ExecStart=/usr/bin/python3 -I %h/.local/bin/cc-usage-sink
+Restart=always
+RestartSec=5
+MemoryMax=256M
+Nice=10
+
+[Install]
+WantedBy=default.target

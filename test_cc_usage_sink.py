@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""Tests for cc-usage-sink and cc-usage-report. They start the real sink on a free loopback port, in a
+throwaway directory, and send it made-up OTLP payloads.
+
+    python3 test_cc_usage_sink.py
+"""
+import http.client
+import importlib.machinery
+import importlib.util
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+TMP = tempfile.mkdtemp(prefix="cc-usage-test-")
+os.environ["CC_USAGE_DIR"] = TMP
+loader = importlib.machinery.SourceFileLoader("sink", str(HERE / "cc-usage-sink"))
+sink = importlib.util.module_from_spec(importlib.util.spec_from_loader("sink", loader))
+loader.exec_module(sink)
+
+
+def attr(key, value):
+    kind = "intValue" if isinstance(value, int) else "doubleValue" if isinstance(value, float) else "stringValue"
+    return {"key": key, "value": {kind: str(value) if kind == "intValue" else value}}
+
+
+def payload(event, **attrs):
+    record = {"timeUnixNano": str(int(time.time() * 1e9)),
+              "attributes": [attr("event.name", event)] + [attr(k.replace("__", "."), v) for k, v in attrs.items()]}
+    return {"resourceLogs": [{"resource": {"attributes": [attr("service.version", "0.0.0-test")]},
+                              "scopeLogs": [{"logRecords": [record]}]}]}
+
+
+class Sink(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), sink.H)
+        cls.port = cls.server.server_address[1]
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        shutil.rmtree(TMP, ignore_errors=True)
+
+    def setUp(self):
+        for f in Path(TMP).glob("*.jsonl"):
+            f.unlink()
+
+    def post(self, body, path="/v1/logs", headers=None):
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        data = body if isinstance(body, bytes) else json.dumps(body).encode()
+        conn.request("POST", path, data, {"Content-Type": "application/json", **(headers or {})})
+        status = conn.getresponse().status
+        conn.close()
+        return status
+
+    def rows(self):
+        return [json.loads(line) for f in sorted(Path(TMP).glob("*.jsonl")) for line in f.read_text().splitlines()]
+
+    def test_a_usage_event_is_stored_with_its_usage_fields(self):
+        self.assertEqual(self.post(payload("api_request", model="m-1", input_tokens=120, output_tokens=30,
+                                           cost_usd=0.01, query_source="main")), 200)
+        (row,) = self.rows()
+        self.assertEqual(row["event"], "api_request")
+        self.assertEqual(row["attrs"], {"model": "m-1", "input_tokens": 120, "output_tokens": 30, "cost_usd": 0.01,
+                                        "query_source": "main"})
+        self.assertEqual(row["version"], "0.0.0-test")
+
+    def test_text_and_identity_never_reach_the_disk(self):
+        self.post(payload("api_request", model="m-1", prompt="my secret plan", user__email="me@example.org",
+                          response="an answer", tool_input="rm -rf x", organization__id="org-1"))
+        text = "".join(f.read_text() for f in Path(TMP).glob("*.jsonl"))
+        for leaked in ("my secret plan", "me@example.org", "an answer", "rm -rf x", "org-1"):
+            self.assertNotIn(leaked, text)
+        self.assertEqual(self.rows()[0]["attrs"], {"model": "m-1"})
+
+    def test_the_event_name_prefix_is_accepted(self):
+        self.post(payload("claude_code.tool_result", tool_name="Bash", success="true"))
+        self.assertEqual(self.rows()[0]["event"], "tool_result")
+
+    def test_other_events_are_dropped(self):
+        self.assertEqual(self.post(payload("user_prompt", prompt="hello")), 200)
+        self.assertEqual(self.rows(), [])
+
+    def test_metrics_and_traces_are_accepted_and_dropped(self):
+        self.assertEqual(self.post({"resourceMetrics": []}, path="/v1/metrics"), 200)
+        self.assertEqual(self.rows(), [])
+
+    def test_a_request_for_another_host_is_refused(self):
+        self.assertEqual(self.post(payload("api_request", model="m"), headers={"Host": "evil.example"}), 403)
+        self.assertEqual(self.rows(), [])
+
+    def test_a_request_from_a_web_page_is_refused(self):
+        self.assertEqual(self.post(payload("api_request", model="m"), headers={"Origin": "https://evil.example"}), 403)
+        self.assertEqual(self.rows(), [])
+
+    def test_broken_json_is_refused(self):
+        self.assertEqual(self.post(b"{not json"), 400)
+
+    def test_old_files_are_removed_at_start(self):
+        old = Path(TMP) / "2000-01-01.jsonl"
+        old.write_text("{}\n")
+        os.utime(old, (0, 0))
+        sink.prune()
+        self.assertFalse(old.exists())
+
+    def test_the_report_adds_up_requests_by_source_and_model(self):
+        for _ in range(3):
+            self.post(payload("api_request", model="m-1", query_source="main", cost_usd=0.03, output_tokens=10))
+        self.post(payload("api_request", model="m-2", query_source="side", cost_usd=0.01, output_tokens=5))
+        r = subprocess.run([sys.executable, str(HERE / "cc-usage-report")], capture_output=True, text=True,
+                           env={**os.environ, "CC_USAGE_DIR": TMP})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("4 requests", r.stdout)
+        main = next(line for line in r.stdout.splitlines() if line.startswith("main"))
+        self.assertEqual(main.split()[1:4], ["m-1", "3", "90.0%"])
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
