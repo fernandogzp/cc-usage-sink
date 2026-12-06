@@ -1,0 +1,25 @@
+# Lint and run the tests on every push and pull request.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Lint Python for bugs (syntax errors, undefined names)
+        run: |
+          pipx install ruff==0.15.5
+          ruff check --no-cache --select E9,F63,F7,F82 cc-usage-sink cc-usage-report test_cc_usage_sink.py
+
+      - name: Test (python3 test_cc_usage_sink.py)
+        run: python3 test_cc_usage_sink.py
