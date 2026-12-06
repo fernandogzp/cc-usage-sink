@@ -66,6 +66,8 @@ Two Python files with no dependencies. Copy `cc-usage-sink` and `cc-usage-report
 
 ## Tests
 
+The same lint and tests run on GitHub on every push: see [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+
 `python3 test_cc_usage_sink.py` starts the real sink on a free port in a throwaway directory and sends it
 made-up payloads. This is its real output:
 
@@ -97,7 +99,8 @@ OK
   message, so a rename would look like silence.
 - **Metrics and traces are accepted and thrown away.** Only log events are stored.
 - **The report reads whole files.** It is fine for a month of one person's use; it was not built for more.
-- Tested on one machine: Python 3.12, Ubuntu 24.04, Claude Code 2.1.334.
+- The tests run on my machine (Python 3.12, Ubuntu 24.04) and on GitHub's ubuntu-24.04 runner. With a real Claude
+  Code it has run on one machine only, with version 2.1.334.
 
 ## Licence
 
