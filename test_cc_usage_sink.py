@@ -165,6 +165,27 @@ class Sink(unittest.TestCase):
         self.assertIn("modèle-日本", text)
         self.assertNotIn("\\u00e8", text)
 
+    def test_array_values_are_decoded_recursively(self):
+        model = {"arrayValue": {"values": [{"stringValue": "a"},
+                                            {"arrayValue": {"values": [{"intValue": "2"}]}}]}}
+        record = {"timeUnixNano": str(int(time.time() * 1e9)),
+                  "attributes": [attr("event.name", "api_request"),
+                                 {"key": "model", "value": model}]}
+        body = {"resourceLogs": [{"resource": {"attributes": [attr("service.version", "0.0.0-test")]},
+                                   "scopeLogs": [{"logRecords": [record]}]}]}
+        self.assertEqual(self.post(body), 200)
+        self.assertEqual(self.rows()[0]["attrs"], {"model": ["a", [2]]})
+
+    def test_kvlist_values_are_kept(self):
+        kvlist = {"values": [{"key": "kind", "value": {"stringValue": "x"}}]}
+        record = {"timeUnixNano": str(int(time.time() * 1e9)),
+                  "attributes": [attr("event.name", "api_request"),
+                                 {"key": "model", "value": {"kvlistValue": kvlist}}]}
+        body = {"resourceLogs": [{"resource": {"attributes": [attr("service.version", "0.0.0-test")]},
+                                   "scopeLogs": [{"logRecords": [record]}]}]}
+        self.assertEqual(self.post(body), 200)
+        self.assertEqual(self.rows()[0]["attrs"], {"model": kvlist})
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
