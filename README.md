@@ -72,11 +72,18 @@ The same lint and tests run on GitHub on every push: see [`.github/workflows/ci.
 made-up payloads. This is its real output:
 
 ```
+test_a_body_of_exactly_the_maximum_size_is_accepted (__main__.Sink.test_a_body_of_exactly_the_maximum_size_is_accepted) ... ok
+test_a_file_exactly_at_the_cutoff_is_kept (__main__.Sink.test_a_file_exactly_at_the_cutoff_is_kept) ... ok
+test_a_missing_content_length_is_treated_as_zero (__main__.Sink.test_a_missing_content_length_is_treated_as_zero) ... ok
 test_a_request_for_another_host_is_refused (__main__.Sink.test_a_request_for_another_host_is_refused) ... ok
 test_a_request_from_a_web_page_is_refused (__main__.Sink.test_a_request_from_a_web_page_is_refused) ... ok
 test_a_usage_event_is_stored_with_its_usage_fields (__main__.Sink.test_a_usage_event_is_stored_with_its_usage_fields) ... ok
+test_array_values_are_decoded_recursively (__main__.Sink.test_array_values_are_decoded_recursively) ... ok
 test_broken_json_is_refused (__main__.Sink.test_broken_json_is_refused) ... ok
+test_files_inside_the_keep_window_are_kept (__main__.Sink.test_files_inside_the_keep_window_are_kept) ... ok
+test_kvlist_values_are_kept (__main__.Sink.test_kvlist_values_are_kept) ... ok
 test_metrics_and_traces_are_accepted_and_dropped (__main__.Sink.test_metrics_and_traces_are_accepted_and_dropped) ... ok
+test_non_ascii_values_are_written_as_utf8 (__main__.Sink.test_non_ascii_values_are_written_as_utf8) ... ok
 test_old_files_are_removed_at_start (__main__.Sink.test_old_files_are_removed_at_start) ... ok
 test_other_events_are_dropped (__main__.Sink.test_other_events_are_dropped) ... ok
 test_text_and_identity_never_reach_the_disk (__main__.Sink.test_text_and_identity_never_reach_the_disk) ... ok
@@ -84,7 +91,7 @@ test_the_event_name_prefix_is_accepted (__main__.Sink.test_the_event_name_prefix
 test_the_report_adds_up_requests_by_source_and_model (__main__.Sink.test_the_report_adds_up_requests_by_source_and_model) ... ok
 
 ----------------------------------------------------------------------
-Ran 10 tests in 0.646s
+Ran 17 tests in 0.612s
 
 OK
 ```
