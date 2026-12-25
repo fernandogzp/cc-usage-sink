@@ -144,6 +144,27 @@ class Sink(unittest.TestCase):
         main = next(line for line in r.stdout.splitlines() if line.startswith("main"))
         self.assertEqual(main.split()[1:4], ["m-1", "3", "90.0%"])
 
+    def test_a_missing_content_length_is_treated_as_zero(self):
+        import socket
+        with socket.create_connection(("127.0.0.1", self.port), timeout=10) as s:
+            s.sendall(b"POST /v1/logs HTTP/1.0\r\n"
+                      b"Host: 127.0.0.1\r\n"
+                      b"Content-Type: application/json\r\n\r\n")
+            s.settimeout(1.0)
+            response = s.recv(4096)
+        self.assertTrue(response.startswith(b"HTTP/1.0 400"), response)
+
+    def test_a_body_of_exactly_the_maximum_size_is_accepted(self):
+        body = b'{"resourceLogs":[]}' + b" " * (sink.MAX_BODY - len(b'{"resourceLogs":[]}'))
+        self.assertEqual(len(body), sink.MAX_BODY)
+        self.assertEqual(self.post(body), 200)
+
+    def test_non_ascii_values_are_written_as_utf8(self):
+        self.assertEqual(self.post(payload("api_request", model="modèle-日本")), 200)
+        text = "".join(f.read_text(encoding="utf-8") for f in Path(TMP).glob("*.jsonl"))
+        self.assertIn("modèle-日本", text)
+        self.assertNotIn("\\u00e8", text)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
