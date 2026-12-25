@@ -18,6 +18,8 @@ import time
 import unittest
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 TMP = tempfile.mkdtemp(prefix="cc-usage-test-")
@@ -112,6 +114,24 @@ class Sink(unittest.TestCase):
         os.utime(old, (0, 0))
         sink.prune()
         self.assertFalse(old.exists())
+
+    def test_files_inside_the_keep_window_are_kept(self):
+        recent = Path(TMP) / "recent.jsonl"
+        recent.write_text("{}\n")
+        age = time.time() - 2 * 86400
+        os.utime(recent, (age, age))
+        sink.prune()
+        self.assertTrue(recent.exists())
+
+    def test_a_file_exactly_at_the_cutoff_is_kept(self):
+        now = 1_700_000_000.0
+        cut = now - sink.KEEP_DAYS * 86400
+        boundary = Path(TMP) / "boundary.jsonl"
+        boundary.write_text("{}\n")
+        os.utime(boundary, (cut, cut))
+        with mock.patch.object(sink, "time", SimpleNamespace(time=lambda: now)):
+            sink.prune()
+        self.assertTrue(boundary.exists())
 
     def test_the_report_adds_up_requests_by_source_and_model(self):
         for _ in range(3):
