@@ -186,6 +186,16 @@ class Sink(unittest.TestCase):
         self.assertEqual(self.post(body), 200)
         self.assertEqual(self.rows()[0]["attrs"], {"model": kvlist})
 
+    def test_a_file_just_past_the_cutoff_is_removed(self):
+        now = 1_700_000_000.0
+        cut = now - sink.KEEP_DAYS * 86400
+        expired = Path(TMP) / "expired.jsonl"
+        expired.write_text("{}\n")
+        os.utime(expired, (cut - 1, cut - 1))
+        with mock.patch.object(sink, "time", SimpleNamespace(time=lambda: now)):
+            sink.prune()
+        self.assertFalse(expired.exists())
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
