@@ -74,6 +74,7 @@ made-up payloads. This is its real output:
 ```
 test_a_body_of_exactly_the_maximum_size_is_accepted (__main__.Sink.test_a_body_of_exactly_the_maximum_size_is_accepted) ... ok
 test_a_file_exactly_at_the_cutoff_is_kept (__main__.Sink.test_a_file_exactly_at_the_cutoff_is_kept) ... ok
+test_a_file_just_past_the_cutoff_is_removed (__main__.Sink.test_a_file_just_past_the_cutoff_is_removed) ... ok
 test_a_missing_content_length_is_treated_as_zero (__main__.Sink.test_a_missing_content_length_is_treated_as_zero) ... ok
 test_a_request_for_another_host_is_refused (__main__.Sink.test_a_request_for_another_host_is_refused) ... ok
 test_a_request_from_a_web_page_is_refused (__main__.Sink.test_a_request_from_a_web_page_is_refused) ... ok
@@ -91,7 +92,7 @@ test_the_event_name_prefix_is_accepted (__main__.Sink.test_the_event_name_prefix
 test_the_report_adds_up_requests_by_source_and_model (__main__.Sink.test_the_report_adds_up_requests_by_source_and_model) ... ok
 
 ----------------------------------------------------------------------
-Ran 17 tests in 0.612s
+Ran 18 tests in 0.699s
 
 OK
 ```
