@@ -89,6 +89,12 @@ class Sink(unittest.TestCase):
         self.post(payload("claude_code.tool_result", tool_name="Bash", success="true"))
         self.assertEqual(self.rows()[0]["event"], "tool_result")
 
+    def test_the_record_time_is_turned_into_milliseconds(self):
+        body = payload("api_request", model="m-1")
+        body["resourceLogs"][0]["scopeLogs"][0]["logRecords"][0]["timeUnixNano"] = "1000000000"
+        self.post(body)
+        self.assertEqual(self.rows()[0]["t"], 1000)
+
     def test_other_events_are_dropped(self):
         self.assertEqual(self.post(payload("user_prompt", prompt="hello")), 200)
         self.assertEqual(self.rows(), [])
