@@ -95,6 +95,14 @@ class Sink(unittest.TestCase):
         self.post(body)
         self.assertEqual(self.rows()[0]["t"], 1000)
 
+    def test_the_observed_time_is_used_when_the_record_time_is_missing(self):
+        body = payload("api_request", model="m-1")
+        record = body["resourceLogs"][0]["scopeLogs"][0]["logRecords"][0]
+        del record["timeUnixNano"]
+        record["observedTimeUnixNano"] = "3000000000"
+        self.post(body)
+        self.assertEqual(self.rows()[0]["t"], 3000)
+
     def test_other_events_are_dropped(self):
         self.assertEqual(self.post(payload("user_prompt", prompt="hello")), 200)
         self.assertEqual(self.rows(), [])
