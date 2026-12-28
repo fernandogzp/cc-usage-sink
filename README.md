@@ -95,12 +95,10 @@ test_old_files_are_removed_at_start (__main__.Sink.test_old_files_are_removed_at
 test_other_events_are_dropped (__main__.Sink.test_other_events_are_dropped) ... ok
 test_text_and_identity_never_reach_the_disk (__main__.Sink.test_text_and_identity_never_reach_the_disk) ... ok
 test_the_event_name_prefix_is_accepted (__main__.Sink.test_the_event_name_prefix_is_accepted) ... ok
-test_the_observed_time_is_used_when_the_record_time_is_missing (__main__.Sink.test_the_observed_time_is_used_when_the_record_time_is_missing) ... ok
-test_the_record_time_is_turned_into_milliseconds (__main__.Sink.test_the_record_time_is_turned_into_milliseconds) ... ok
 test_the_report_adds_up_requests_by_source_and_model (__main__.Sink.test_the_report_adds_up_requests_by_source_and_model) ... ok
 
 ----------------------------------------------------------------------
-Ran 26 tests in 20.181s
+Ran 24 tests in 14.286s
 
 OK
 ```
