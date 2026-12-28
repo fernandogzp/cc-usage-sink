@@ -116,7 +116,7 @@ class Sink(unittest.TestCase):
         self.assertFalse(old.exists())
 
     def test_files_inside_the_keep_window_are_kept(self):
-        recent = Path(TMP) / "recent.jsonl"
+        recent = Path(TMP) / "2001-01-02.jsonl"
         recent.write_text("{}\n")
         age = time.time() - 2 * 86400
         os.utime(recent, (age, age))
@@ -126,12 +126,64 @@ class Sink(unittest.TestCase):
     def test_a_file_exactly_at_the_cutoff_is_kept(self):
         now = 1_700_000_000.0
         cut = now - sink.KEEP_DAYS * 86400
-        boundary = Path(TMP) / "boundary.jsonl"
+        boundary = Path(TMP) / "2001-01-03.jsonl"
         boundary.write_text("{}\n")
         os.utime(boundary, (cut, cut))
         with mock.patch.object(sink, "time", SimpleNamespace(time=lambda: now)):
             sink.prune()
         self.assertTrue(boundary.exists())
+
+    def test_an_empty_directory_setting_means_the_default_not_the_current_folder(self):
+        with tempfile.TemporaryDirectory() as cwd, tempfile.TemporaryDirectory() as state:
+            mine = Path(cwd) / "2000-01-01.jsonl"
+            mine.write_text("{}\n")
+            os.utime(mine, (0, 0))
+            code = ("import importlib.machinery as m, sys; s = m.SourceFileLoader('s', sys.argv[1]).load_module(); "
+                    "s.OUT.mkdir(parents=True, exist_ok=True); s.prune(); print(s.OUT)")
+            env = {**os.environ, "CC_USAGE_DIR": "", "XDG_STATE_HOME": state}
+            r = subprocess.run([sys.executable, "-W", "ignore", "-c", code, str(HERE / "cc-usage-sink")],
+                               capture_output=True, text=True, env=env, cwd=cwd)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(r.stdout.strip(), str(Path(state) / "cc-usage"))
+            self.assertTrue(mine.exists())
+
+    def test_an_empty_directory_setting_means_the_default_for_the_report(self):
+        with tempfile.TemporaryDirectory() as state:
+            (Path(state) / "cc-usage").mkdir()
+            row = {"t": int(time.time() * 1000), "event": "api_request", "attrs": {"model": "m-1"}}
+            day = time.strftime("%Y-%m-%d.jsonl", time.gmtime())
+            (Path(state) / "cc-usage" / day).write_text(json.dumps(row) + "\n")
+            r = self.report(env={"CC_USAGE_DIR": "", "XDG_STATE_HOME": state})
+            self.assertIn("1 requests", r.stdout, r.stderr)
+
+    def test_files_the_sink_did_not_write_are_never_removed(self):
+        other = Path(TMP) / "my-data.jsonl"
+        other.write_text("{}\n")
+        os.utime(other, (0, 0))
+        sink.prune()
+        self.assertTrue(other.exists())
+
+    def report(self, *args, env=None):
+        return subprocess.run([sys.executable, str(HERE / "cc-usage-report"), *args], capture_output=True, text=True,
+                              env={**os.environ, "CC_USAGE_DIR": TMP, **(env or {})})
+
+    def test_days_can_be_given_with_an_equals_sign(self):
+        r = self.report("--days=7")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("last 7 day(s)", r.stdout)
+
+    def test_an_argument_it_does_not_know_is_an_error_not_a_one_day_report(self):
+        for args in (["--dayz", "7"], ["7"], ["--days"], ["--days", "week"], ["--days", "0"]):
+            r = self.report(*args)
+            self.assertEqual(r.returncode, 2, args)
+            self.assertNotIn("Traceback", r.stderr)
+            self.assertEqual(r.stdout, "")
+
+    def test_help_prints_the_usage_and_no_report(self):
+        r = self.report("--help")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("usage:", r.stdout)
+        self.assertNotIn("requests\n", r.stdout)
 
     def test_the_report_adds_up_requests_by_source_and_model(self):
         for _ in range(3):
@@ -189,7 +241,7 @@ class Sink(unittest.TestCase):
     def test_a_file_just_past_the_cutoff_is_removed(self):
         now = 1_700_000_000.0
         cut = now - sink.KEEP_DAYS * 86400
-        expired = Path(TMP) / "expired.jsonl"
+        expired = Path(TMP) / "2001-01-04.jsonl"
         expired.write_text("{}\n")
         os.utime(expired, (cut - 1, cut - 1))
         with mock.patch.object(sink, "time", SimpleNamespace(time=lambda: now)):

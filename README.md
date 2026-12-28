@@ -61,8 +61,8 @@ Two Python files with no dependencies. Copy `cc-usage-sink` and `cc-usage-report
 | Variable | Default | Meaning |
 |---|---|---|
 | `CC_USAGE_PORT` | 4318 | port on 127.0.0.1 |
-| `CC_USAGE_DIR` | `~/.local/state/cc-usage` | one `.jsonl` file per UTC day |
-| `CC_USAGE_KEEP_DAYS` | 30 | older files are removed when the sink starts |
+| `CC_USAGE_DIR` | `~/.local/state/cc-usage` | one `.jsonl` file per UTC day; empty means the default |
+| `CC_USAGE_KEEP_DAYS` | 30 | older day files are removed when the sink starts; other files are left alone |
 
 ## Tests
 
@@ -79,9 +79,15 @@ test_a_missing_content_length_is_treated_as_zero (__main__.Sink.test_a_missing_c
 test_a_request_for_another_host_is_refused (__main__.Sink.test_a_request_for_another_host_is_refused) ... ok
 test_a_request_from_a_web_page_is_refused (__main__.Sink.test_a_request_from_a_web_page_is_refused) ... ok
 test_a_usage_event_is_stored_with_its_usage_fields (__main__.Sink.test_a_usage_event_is_stored_with_its_usage_fields) ... ok
+test_an_argument_it_does_not_know_is_an_error_not_a_one_day_report (__main__.Sink.test_an_argument_it_does_not_know_is_an_error_not_a_one_day_report) ... ok
+test_an_empty_directory_setting_means_the_default_for_the_report (__main__.Sink.test_an_empty_directory_setting_means_the_default_for_the_report) ... ok
+test_an_empty_directory_setting_means_the_default_not_the_current_folder (__main__.Sink.test_an_empty_directory_setting_means_the_default_not_the_current_folder) ... ok
 test_array_values_are_decoded_recursively (__main__.Sink.test_array_values_are_decoded_recursively) ... ok
 test_broken_json_is_refused (__main__.Sink.test_broken_json_is_refused) ... ok
+test_days_can_be_given_with_an_equals_sign (__main__.Sink.test_days_can_be_given_with_an_equals_sign) ... ok
 test_files_inside_the_keep_window_are_kept (__main__.Sink.test_files_inside_the_keep_window_are_kept) ... ok
+test_files_the_sink_did_not_write_are_never_removed (__main__.Sink.test_files_the_sink_did_not_write_are_never_removed) ... ok
+test_help_prints_the_usage_and_no_report (__main__.Sink.test_help_prints_the_usage_and_no_report) ... ok
 test_kvlist_values_are_kept (__main__.Sink.test_kvlist_values_are_kept) ... ok
 test_metrics_and_traces_are_accepted_and_dropped (__main__.Sink.test_metrics_and_traces_are_accepted_and_dropped) ... ok
 test_non_ascii_values_are_written_as_utf8 (__main__.Sink.test_non_ascii_values_are_written_as_utf8) ... ok
@@ -89,10 +95,12 @@ test_old_files_are_removed_at_start (__main__.Sink.test_old_files_are_removed_at
 test_other_events_are_dropped (__main__.Sink.test_other_events_are_dropped) ... ok
 test_text_and_identity_never_reach_the_disk (__main__.Sink.test_text_and_identity_never_reach_the_disk) ... ok
 test_the_event_name_prefix_is_accepted (__main__.Sink.test_the_event_name_prefix_is_accepted) ... ok
+test_the_observed_time_is_used_when_the_record_time_is_missing (__main__.Sink.test_the_observed_time_is_used_when_the_record_time_is_missing) ... ok
+test_the_record_time_is_turned_into_milliseconds (__main__.Sink.test_the_record_time_is_turned_into_milliseconds) ... ok
 test_the_report_adds_up_requests_by_source_and_model (__main__.Sink.test_the_report_adds_up_requests_by_source_and_model) ... ok
 
 ----------------------------------------------------------------------
-Ran 18 tests in 0.699s
+Ran 26 tests in 20.181s
 
 OK
 ```

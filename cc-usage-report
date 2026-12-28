@@ -6,19 +6,31 @@
 The share column is each row's part of cost_usd, Claude Code's own per-request estimate. On a subscription
 that is a weight, not money you were charged.
 """
+import argparse
 import collections
 import json
 import os
-import sys
 import time
 from pathlib import Path
 
-days = int(sys.argv[sys.argv.index("--days") + 1]) if "--days" in sys.argv else 1
+
+
+def positive(text):
+    n = int(text)
+    if n < 1:
+        raise argparse.ArgumentTypeError("must be 1 or more")
+    return n
+
+
+parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter,
+                                 allow_abbrev=False)
+parser.add_argument("--days", type=positive, default=1, metavar="N")
+days = parser.parse_args().days
 cut = (time.time() - days * 86400) * 1000
 STATE_HOME = os.environ.get("XDG_STATE_HOME") or "~/.local/state"
-D = Path(os.path.expanduser(os.environ.get("CC_USAGE_DIR", f"{STATE_HOME}/cc-usage")))
+D = Path(os.path.expanduser(os.environ.get("CC_USAGE_DIR") or f"{STATE_HOME}/cc-usage"))
 agg = collections.defaultdict(lambda: collections.Counter())
-for f in sorted(D.glob("*.jsonl"))[-(days + 1):]:
+for f in sorted(D.glob("[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].jsonl"))[-(days + 1):]:
     for line in open(f):
         try:
             r = json.loads(line)

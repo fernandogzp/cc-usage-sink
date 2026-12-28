@@ -9,7 +9,7 @@ duration, query source, tool name...). Everything else is dropped before it reac
 prompt, response, tool input or account identity that an exporter setting might start sending later.
 
 Settings (environment): CC_USAGE_PORT (4318), CC_USAGE_DIR (~/.local/state/cc-usage), CC_USAGE_KEEP_DAYS (30).
-Files older than that are removed when the sink starts.
+Its YYYY-MM-DD.jsonl files older than that are removed when the sink starts; other files are left alone.
 """
 import json
 import os
@@ -19,9 +19,10 @@ from pathlib import Path
 
 PORT = int(os.environ.get("CC_USAGE_PORT", "4318"))
 STATE_HOME = os.environ.get("XDG_STATE_HOME") or "~/.local/state"
-OUT = Path(os.path.expanduser(os.environ.get("CC_USAGE_DIR", f"{STATE_HOME}/cc-usage")))
+OUT = Path(os.path.expanduser(os.environ.get("CC_USAGE_DIR") or f"{STATE_HOME}/cc-usage"))  # "" is not "."
 KEEP_DAYS = int(os.environ.get("CC_USAGE_KEEP_DAYS", "30"))
 MAX_BODY = 16 << 20
+DAY_FILES = "[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].jsonl"  # the only files the sink writes, so the only ones it removes
 # Allowlist, not denylist: only usage events, only their usage fields. Identity (user.email, account ids) and any
 # text field (prompt, response, tool input) are dropped even if a later OTEL_LOG_* setting stops redacting them.
 EVENTS = {"api_request", "api_error", "tool_result", "tool_decision"}
@@ -62,7 +63,7 @@ def records(payload):
 
 def prune():
     cut = time.time() - KEEP_DAYS * 86400
-    for f in OUT.glob("*.jsonl"):
+    for f in OUT.glob(DAY_FILES):
         if f.stat().st_mtime < cut:
             f.unlink()
 
