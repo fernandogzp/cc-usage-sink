@@ -114,6 +114,8 @@ OK
 - **Event and field names can change** with Claude Code versions. An unknown event is dropped without a
   message, so a rename would look like silence.
 - **Metrics and traces are accepted and thrown away.** Only log events are stored.
+- **A cost or a count that is not a number is added as 0**, without a message; the request still counts. A record with no
+  time of its own gets the time it arrived.
 - **The report reads whole files.** It is fine for a month of one person's use; it was not built for more.
 - The tests run on my machine (Python 3.12, Ubuntu 24.04) and on GitHub's ubuntu-24.04 runner. With a real Claude
   Code it has run on one machine only, with version 2.1.334.

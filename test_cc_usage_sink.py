@@ -116,19 +116,30 @@ class Sink(unittest.TestCase):
             t = self.rows()[0]["t"]
             self.assertTrue(t == want if want else before <= t <= time.time() * 1000, (given, t))
 
-    def test_an_address_with_a_query_string_is_stored_too(self):
-        self.assertEqual(self.post(payload("api_request", model="m"), path="/v1/logs?key=1"), 200)
-        self.assertEqual(len(self.rows()), 1)
+    def test_an_unreadable_observed_time_does_not_cost_the_whole_batch(self):
+        for odd in ("soon", [1], float("inf")):
+            body = payload("api_request", model="good")
+            records = body["resourceLogs"][0]["scopeLogs"][0]["logRecords"]
+            records.append({**records[0], "timeUnixNano": "0", "observedTimeUnixNano": odd})
+            self.assertEqual(self.post(body), 200)
+        self.assertEqual(len(self.rows()), 6)
+        self.assertTrue(all(r["t"] > time.time() * 1000 - 60_000 for r in self.rows()))
+
+    def test_an_address_with_a_query_string_or_a_slash_is_stored_too(self):
+        for n, path in enumerate(("/v1/logs?key=1", "/v1/logs/", "/v1/logs/?key=1"), 1):
+            self.assertEqual(self.post(payload("api_request", model="m"), path=path), 200)
+            self.assertEqual(len(self.rows()), n, path)
 
     def test_odd_values_do_not_stop_the_report(self):
         rows = [{"model": ["a", "b"], "cost_usd": 1}, {"model": {"x": 1}, "cost_usd": "free"}, {"model": "good", "cost_usd": "0.5", "input_tokens": [1], "output_tokens": "7"},
-                {"model": None, "cost_usd": "nan"}, {"model": "good", "output_tokens": 10 ** 400}]
+                {"model": None, "query_source": ["odd", 1], "cost_usd": "nan"}, {"model": "good", "output_tokens": 10 ** 400}]
         with open(Path(TMP) / time.strftime("%Y-%m-%d.jsonl", time.gmtime()), "w") as f:
             f.writelines(json.dumps({"t": time.time() * 1000, "event": "api_request", "attrs": a}) + "\n" for a in rows)
         r = self.report()
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("5 requests", r.stdout)
         self.assertIn('["a", "b"]', r.stdout)
+        self.assertIn('["odd", 1]', r.stdout)
         self.assertRegex(r.stdout, r"good +2 +33\.3%.* 7\n")
 
     def test_other_events_are_dropped(self):

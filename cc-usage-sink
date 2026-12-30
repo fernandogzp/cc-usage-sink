@@ -47,6 +47,17 @@ def _attrs(lst):
     return {a["key"]: _val(a.get("value", {})) for a in lst or []}
 
 
+def _time(r):
+    """The time of a record in ns. OTLP writes 64-bit numbers as text, and 0 means "not known"."""
+    t = int(r.get("timeUnixNano") or 0)
+    if not t:
+        try:
+            t = int(r.get("observedTimeUnixNano") or 0)
+        except (ValueError, TypeError, OverflowError):
+            pass  # an unreadable second choice must not cost the whole batch
+    return t or time.time_ns()
+
+
 def records(payload):
     for rl in payload.get("resourceLogs", []):
         res = _attrs(rl.get("resource", {}).get("attributes"))
@@ -56,9 +67,7 @@ def records(payload):
                 event = str(a.get("event.name") or _val(r.get("body", {}))).removeprefix("claude_code.")
                 if event not in EVENTS:
                     continue
-                # OTLP writes 64-bit numbers as text, and 0 means "not known"
-                t = int(r.get("timeUnixNano") or 0) or int(r.get("observedTimeUnixNano") or 0) or time.time_ns()
-                yield {"t": t // 1_000_000,
+                yield {"t": _time(r) // 1_000_000,
                        "event": event, "attrs": {k: v for k, v in a.items() if k in FIELDS},
                        "version": res.get("service.version")}
 
@@ -87,7 +96,7 @@ class H(BaseHTTPRequestHandler):
         if host not in ("127.0.0.1", "localhost") or self.headers.get("Origin") or n > MAX_BODY:
             return self._reply(403)
         body = self.rfile.read(n)
-        if self.path.split("?")[0] != "/v1/logs":
+        if self.path.split("?")[0].rstrip("/") != "/v1/logs":
             return self._reply(200)  # metrics/traces are accepted and dropped
         try:
             rows = list(records(json.loads(body)))
