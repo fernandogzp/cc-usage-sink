@@ -9,10 +9,24 @@ that is a weight, not money you were charged.
 import argparse
 import collections
 import json
+import math
 import os
 import time
 from pathlib import Path
 
+
+def name(v):
+    """A source or a model as text: an exporter may send a list or an object, and that must not stop the report."""
+    return v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)
+
+
+def number(v):
+    """A count or a cost; what is no number counts as 0."""
+    try:
+        v = float(v)
+    except (TypeError, ValueError, OverflowError):
+        return 0
+    return v if math.isfinite(v) else 0
 
 
 def positive(text):
@@ -39,11 +53,11 @@ for f in sorted(D.glob("[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].jsonl"))[-(da
         if r["t"] < cut or not str(r.get("event", "")).endswith("api_request"):
             continue
         a = r["attrs"]
-        c = agg[(a.get("query_source", "?"), a.get("model", "?"))]
+        c = agg[(name(a.get("query_source", "?")), name(a.get("model", "?")))]
         c["requests"] += 1
-        c["cost"] += float(a.get("cost_usd") or 0)
+        c["cost"] += number(a.get("cost_usd"))
         for k in ("input_tokens", "output_tokens", "cache_read_tokens", "cache_creation_tokens"):
-            c[k] += int(a.get(k) or 0)
+            c[k] += int(number(a.get(k)))
 total = sum(c["cost"] for c in agg.values()) or 1
 print(f"last {days} day(s): {sum(c['requests'] for c in agg.values())} requests\n")
 print(f"{'query_source':32} {'model':26} {'req':>6} {'share':>6} {'cache_read':>12} {'cache_write':>11} {'out':>9}")

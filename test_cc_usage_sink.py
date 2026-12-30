@@ -103,6 +103,34 @@ class Sink(unittest.TestCase):
         self.post(body)
         self.assertEqual(self.rows()[0]["t"], 3000)
 
+    def test_a_record_time_of_zero_is_not_a_time(self):
+        for given, want in (({"timeUnixNano": "0", "observedTimeUnixNano": "1700000000123000000"}, 1700000000123), ({"timeUnixNano": "0"}, None), ({}, None)):
+            for f in Path(TMP).glob("*.jsonl"):
+                f.unlink()
+            body = payload("api_request", model="m")
+            record = body["resourceLogs"][0]["scopeLogs"][0]["logRecords"][0]
+            record.pop("timeUnixNano", None)
+            record.update(given)
+            before = time.time() * 1000 - 1
+            self.assertEqual(self.post(body), 200)
+            t = self.rows()[0]["t"]
+            self.assertTrue(t == want if want else before <= t <= time.time() * 1000, (given, t))
+
+    def test_an_address_with_a_query_string_is_stored_too(self):
+        self.assertEqual(self.post(payload("api_request", model="m"), path="/v1/logs?key=1"), 200)
+        self.assertEqual(len(self.rows()), 1)
+
+    def test_odd_values_do_not_stop_the_report(self):
+        rows = [{"model": ["a", "b"], "cost_usd": 1}, {"model": {"x": 1}, "cost_usd": "free"}, {"model": "good", "cost_usd": "0.5", "input_tokens": [1], "output_tokens": "7"},
+                {"model": None, "cost_usd": "nan"}, {"model": "good", "output_tokens": 10 ** 400}]
+        with open(Path(TMP) / time.strftime("%Y-%m-%d.jsonl", time.gmtime()), "w") as f:
+            f.writelines(json.dumps({"t": time.time() * 1000, "event": "api_request", "attrs": a}) + "\n" for a in rows)
+        r = self.report()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("5 requests", r.stdout)
+        self.assertIn('["a", "b"]', r.stdout)
+        self.assertRegex(r.stdout, r"good +2 +33\.3%.* 7\n")
+
     def test_other_events_are_dropped(self):
         self.assertEqual(self.post(payload("user_prompt", prompt="hello")), 200)
         self.assertEqual(self.rows(), [])
